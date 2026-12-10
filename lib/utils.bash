@@ -12,11 +12,12 @@ fail() {
 
 curl_opts=(-fsSL)
 
-if [ -n "${GITHUB_API_TOKEN:-}" ]; then
-  curl_opts+=(-H "Authorization: token ${GITHUB_API_TOKEN}")
-elif [ -n "${GITHUB_TOKEN:-}" ]; then
-  curl_opts+=(-H "Authorization: token ${GITHUB_TOKEN}")
-fi
+validate_version() {
+  local version="$1"
+  if [[ ! "$version" =~ ^4\.[0-9]+\.[0-9]+(-rc[0-9]+)?$ ]]; then
+    fail "Invalid ${TOOL_NAME} version: '${version}'"
+  fi
+}
 
 sort_versions() {
   awk '{
@@ -68,6 +69,8 @@ download_release() {
   local version="$1"
   local download_path="$2"
 
+  validate_version "$version"
+
   command -v curl >/dev/null 2>&1 || fail "curl is required to download ${TOOL_NAME}"
   command -v unzip >/dev/null 2>&1 || fail "unzip is required to extract ${TOOL_NAME}"
 
@@ -107,6 +110,8 @@ install_version() {
   if [ "$install_type" != "version" ]; then
     fail "asdf-${TOOL_NAME} supports release installs only"
   fi
+
+  validate_version "$version"
 
   local download_path="${ASDF_DOWNLOAD_PATH:-}"
   local tmp_download_dir=""
