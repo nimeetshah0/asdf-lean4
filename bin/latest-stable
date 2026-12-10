@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+current_script_path="${BASH_SOURCE[0]}"
+plugin_dir="$(cd "$(dirname "$(dirname "$current_script_path")")" && pwd)"
+
+# shellcheck source=../lib/utils.bash
+source "${plugin_dir}/lib/utils.bash"
+
+query="${1:-}"
+
+list_all_versions | awk -v q="$query" '
+  (q == "" || index($0, q) == 1) && (index(q, "-") > 0 || $0 !~ /-/) {
+    last = $0
+  }
+  END {
+    if (last != "") {
+      print last
+    } else {
+      exit 1
+    }
+  }
+'

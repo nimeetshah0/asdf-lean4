@@ -1,0 +1,100 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint & Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check Bash syntax
+        run: bash -n bin/* lib/*
+
+      - name: Run ShellCheck
+        run: shellcheck -x bin/* lib/*
+
+      - name: Test plugin scripts
+        run: |
+          set -euo pipefail
+
+          all_versions="$(./bin/list-all)"
+          [[ " $all_versions " == *" 4.0.0 "* ]]
+          [[ " $all_versions " == *" 4.36.0 "* ]]
+          [[ " $all_versions " != *" 3.4.2 "* ]]
+          [[ " $all_versions " != *" 4.0.0-m4' "* ]]
+          [[ " $all_versions " != *" 4.5.0-rc1-unused "* ]]
+
+          pos_4_9=$(printf '%s\n' $all_versions | grep -nx '4.9.0' | cut -d: -f1)
+          pos_4_10=$(printf '%s\n' $all_versions | grep -nx '4.10.0' | cut -d: -f1)
+          [ "$pos_4_9" -lt "$pos_4_10" ]
+
+          pos_rc2=$(printf '%s\n' $all_versions | grep -nx '4.36.0-rc2' | cut -d: -f1)
+          pos_rel=$(printf '%s\n' $all_versions | grep -nx '4.36.0' | cut -d: -f1)
+          [ "$pos_rc2" -lt "$pos_rel" ]
+
+          latest="$(./bin/latest-stable)"
+          [[ "$latest" =~ ^4\.[0-9]+\.[0-9]+$ ]]
+
+          latest_4_35="$(./bin/latest-stable 4.35)"
+          [ "$latest_4_35" = "4.35.0" ]
+
+          latest_rc="$(./bin/latest-stable 4.37.0-rc)"
+          [[ "$latest_rc" =~ ^4\.37\.0-rc[0-9]+$ ]]
+
+          if ./bin/latest-stable 9.99 >/dev/null 2>&1; then
+            echo "Expected latest-stable 9.99 to fail"
+            exit 1
+          fi
+
+          [ "$(./bin/list-legacy-filenames)" = "lean-toolchain" ]
+
+          tmp_dir="$(mktemp -d)"
+          trap 'rm -rf "$tmp_dir"' EXIT
+
+          printf 'leanprover/lean4:v4.36.0\n' > "$tmp_dir/tc1"
+          [ "$(./bin/parse-legacy-file "$tmp_dir/tc1")" = "4.36.0" ]
+
+          printf 'leanprover/lean4:4.36.0\n' > "$tmp_dir/tc2"
+          [ "$(./bin/parse-legacy-file "$tmp_dir/tc2")" = "4.36.0" ]
+
+          printf 'v4.36.0\n' > "$tmp_dir/tc3"
+          [ "$(./bin/parse-legacy-file "$tmp_dir/tc3")" = "4.36.0" ]
+
+          printf '4.36.0\r\n' > "$tmp_dir/tc4"
+          [ "$(./bin/parse-legacy-file "$tmp_dir/tc4")" = "4.36.0" ]
+
+  plugin-test:
+    name: asdf plugin test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Test lean via asdf plugin-test
+        uses: asdf-vm/actions/plugin-test@v4
+        with:
+          plugin: lean4
+          command: lean --version
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Test lake via asdf plugin-test
+        uses: asdf-vm/actions/plugin-test@v4
+        with:
+          plugin: lean4
+          command: lake --version
+          github_token: ${{ secrets.GITHUB_TOKEN }}
