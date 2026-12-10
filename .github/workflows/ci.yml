@@ -22,7 +22,7 @@ jobs:
         run: bash -n bin/* lib/*
 
       - name: Run ShellCheck
-        run: shellcheck -x bin/* lib/*
+        run: shellcheck -x --source-path=SCRIPTDIR bin/* lib/*
 
       - name: Test plugin scripts
         run: |

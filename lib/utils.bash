@@ -126,13 +126,11 @@ install_version() {
 
     echo "${TOOL_NAME} ${version} installation was successful!"
   ) || {
-    local status=$?
     rm -rf "$install_path"
     if [ -n "$tmp_download_dir" ]; then
       rm -rf "$tmp_download_dir"
     fi
     fail "An error occurred while installing ${TOOL_NAME} ${version}."
-    exit "$status"
   }
 
   if [ -n "$tmp_download_dir" ]; then
