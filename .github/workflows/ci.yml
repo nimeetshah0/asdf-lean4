@@ -77,7 +77,7 @@ jobs:
           # shellcheck source=lib/utils.bash
           source ./lib/utils.bash
           validate_version "4.36.0"
-          if validate_version "../etc/passwd" >/dev/null 2>&1; then
+          if (validate_version "../etc/passwd") >/dev/null 2>&1; then
             echo "Expected invalid version to be rejected"
             exit 1
           fi
